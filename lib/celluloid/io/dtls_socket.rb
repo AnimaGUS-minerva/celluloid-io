@@ -8,9 +8,26 @@ module Celluloid
     class DTLSSocket < Socket
       extend Forwardable
 
+      def_delegators :to_io,
+                     :cert,
+                     :cipher,
+                     :client_ca,
+                     :peeraddr,
+                     :peer_cert,
+                     :peer_cert_chain,
+                     :post_connection_check,
+                     :verify_result,
+                     :sync_close=
+
       def initialize(io, ctx = OpenSSL::SSL::DTLSContext.new)
         @context = ctx
-        socket = OpenSSL::SSL::DTLSSocket.new(::IO.try_convert(io), @context)
+        case io
+        when Celluloid::IO::UDPSocket
+          socket = OpenSSL::SSL::DTLSSocket.new(::IO.try_convert(io), @context)
+        when OpenSSL::SSL::DTLSSocket
+          socket = io
+        end
+
         socket.sync_close = true if socket.respond_to?(:sync_close=)
         super(socket)
       end
@@ -18,8 +35,8 @@ module Celluloid
       # Wait until the socket is readable
       def wait_readable; Celluloid::IO.wait_readable(self); end
 
-      def accept
-        newio = to_io.accept_nonblock
+      def accept(newsock)
+        newio = to_io.accept_nonblock(newsock)
         return self.class.new(newio, @context)
       rescue ::IO::WaitReadable
         wait_readable
@@ -27,6 +44,8 @@ module Celluloid
       rescue ::IO::WaitWritable
         wait_writable
         retry
+      rescue
+        puts "celluloid nonblock: #{$!}"
       end
 
       def recvfrom
