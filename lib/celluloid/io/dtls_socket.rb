@@ -48,12 +48,14 @@ module Celluloid
         puts "celluloid nonblock: #{$!}"
       end
 
-      def recvfrom
-        to_io.sysread
+      def recvfrom(size, flags)
+        byebug
+        to_io.sysread(size)
       end
 
-      def recvfrom_nonblock
-        to_io.sysread
+      def recvfrom_nonblock(size, flags)
+        byebug
+        to_io.sysread_nonblock(size)
       rescue ::IO::WaitReadable
         wait_readable
         retry
