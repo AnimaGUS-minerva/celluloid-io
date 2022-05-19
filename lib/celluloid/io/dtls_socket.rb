@@ -17,7 +17,9 @@ module Celluloid
                      :peer_cert_chain,
                      :post_connection_check,
                      :verify_result,
+                     :sysread, :syswrite,
                      :sync_close=
+
 
       def initialize(io, ctx = OpenSSL::SSL::DTLSContext.new)
         @context = ctx
@@ -32,12 +34,18 @@ module Celluloid
         super(socket)
       end
 
+      def context
+        @context
+      end
+
       # Wait until the socket is readable
       def wait_readable; Celluloid::IO.wait_readable(self); end
 
-      def accept(newsock)
-        newio = to_io.accept_nonblock(newsock)
-        return self.class.new(newio, @context)
+      # pass in an initialized Celluloid::IO::DTLSSocket
+      def accept(dtlssock)
+        newio = to_io.accept_nonblock(dtlssock.to_io)
+        # get back the
+        return dtlssock
       rescue ::IO::WaitReadable
         wait_readable
         retry
@@ -49,12 +57,10 @@ module Celluloid
       end
 
       def recvfrom(size, flags)
-        byebug
         to_io.sysread(size)
       end
 
       def recvfrom_nonblock(size, flags)
-        byebug
         to_io.sysread_nonblock(size)
       rescue ::IO::WaitReadable
         wait_readable
